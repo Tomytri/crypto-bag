@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🪙 Crypto Bag Dashboard</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#050810;--panel:#080d1a;--card:#0c1220;--border:#141f35;
+    --accent:#0ea5e9;--gold:#f59e0b;--green:#10b981;--red:#ef4444;
+    --text:#e2eaf8;--sub:#5a7a9a;--muted:#2a3f5a;
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Fira Code','Courier New',monospace;min-height:100vh}
+  ::-webkit-scrollbar{width:6px}
+  ::-webkit-scrollbar-track{background:#080d1a}
+  ::-webkit-scrollbar-thumb{background:#1e3050;border-radius:3px}
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+  input{outline:none}
+  button{cursor:pointer;font-family:inherit}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+  @keyframes fadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+
+  /* HEADER */
+  #header{background:var(--panel);border-bottom:1px solid var(--border);padding:18px 28px;position:sticky;top:0;z-index:50;backdrop-filter:blur(12px)}
+  #header-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+  .dot-pulse{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2s infinite;flex-shrink:0}
+  .header-title{font-size:20px;font-weight:700;letter-spacing:-.03em}
+  .header-title span{color:var(--accent)}
+  .header-sub{font-size:12px;color:var(--sub);margin-top:3px}
+  .kpis{display:flex;gap:20px;flex-wrap:wrap}
+  .kpi{text-align:right}
+  .kpi-label{font-size:11px;color:var(--sub)}
+  .kpi-val{font-size:16px;font-weight:700}
+
+  /* FILTERS */
+  .filters{display:flex;gap:6px;flex-wrap:wrap}
+  .filter-btn{padding:5px 14px;border-radius:6px;font-size:11px;font-weight:600;border:1px solid var(--border);background:transparent;color:var(--sub);transition:all .15s}
+  .filter-btn.active{background:rgba(14,165,233,.12);border-color:var(--accent);color:var(--accent)}
+
+  /* ALLOC BAR */
+  #alloc-wrap{padding:10px 28px;background:var(--panel);border-bottom:1px solid var(--border)}
+  #alloc-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:1px;margin-bottom:6px}
+  .alloc-seg{transition:opacity .3s}
+  #alloc-legend{display:flex;gap:10px;flex-wrap:wrap}
+  .alloc-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:3px}
+
+  /* GRID */
+  #main{padding:24px 28px}
+  .tier-section{margin-bottom:30px}
+  .tier-header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .tier-bar{width:4px;height:20px;border-radius:2px}
+  .tier-label{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+  .tier-line{flex:1;height:1px;background:var(--border)}
+  .tier-pct{font-size:11px;color:var(--sub)}
+  .asset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+
+  /* ASSET CARD */
+  .asset-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+  .asset-card:hover{transform:translateY(-1px)}
+  .card-top-line{position:absolute;top:0;left:0;right:0;height:2px;opacity:.3;transition:opacity .3s}
+  .asset-card.has-position .card-top-line{opacity:1}
+  .card-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+  .card-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-right:10px}
+  .card-name{font-size:14px;font-weight:700}
+  .card-tier{font-size:11px;margin-top:1px}
+  .card-alloc{text-align:right}
+  .card-alloc-pct{font-size:16px;font-weight:700}
+  .card-alloc-eur{font-size:11px;color:var(--sub)}
+  .progress-wrap{height:3px;background:rgba(42,63,90,.4);border-radius:2px;margin-bottom:6px;overflow:hidden}
+  .progress-fill{height:100%;border-radius:2px;transition:width .5s}
+  .card-stats{display:flex;justify-content:space-between;font-size:11px}
+  .card-pru{font-family:monospace;font-weight:600;color:var(--gold)}
+  .card-pending{font-size:11px;color:var(--gold);text-align:center;padding:6px;background:rgba(245,158,11,.06);border-radius:6px;border:1px solid rgba(245,158,11,.2);margin-top:6px}
+
+  /* SPARKLINE */
+  .sparkline-wrap{margin-top:8px;opacity:.55}
+
+  /* MODAL OVERLAY */
+  #modal-overlay{position:fixed;inset:0;background:rgba(5,8,16,.92);z-index:100;display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(8px)}
+  #modal-overlay.open{display:flex}
+  #modal-box{background:var(--card);border-radius:16px;width:100%;max-width:700px;max-height:92vh;overflow-y:auto;animation:fadeIn .18s ease;box-shadow:0 0 80px rgba(0,0,0,.6)}
+  #modal-header{display:flex;align-items:center;gap:14px;padding:20px 24px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:2}
+  .modal-icon{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+  .modal-title{font-size:18px;font-weight:700}
+  .modal-sub{font-size:12px;color:var(--sub);margin-top:2px}
+  .modal-pru-box{text-align:right;margin-left:auto}
+  .modal-pru-label{font-size:11px;color:var(--sub)}
+  .modal-pru-val{font-size:16px;font-weight:700;color:var(--gold);font-family:monospace}
+  .modal-pru-deployed{font-size:11px;color:var(--sub)}
+  #close-btn{background:none;border:1px solid var(--border);color:var(--sub);width:32px;height:32px;border-radius:8px;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  #modal-body{padding:20px 24px}
+
+  /* LEVEL MAP */
+  .section-title{font-size:11px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+  .level-map-wrap{text-align:center;margin-bottom:18px}
+  .level-legend{display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:10px}
+
+  /* BUY/SELL ZONES */
+  .zone-row{border-radius:10px;padding:12px 14px;margin-bottom:8px;border:1px solid var(--border);transition:all .2s;background:var(--panel)}
+  .zone-row.executed{border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.05)}
+  .zone-row.bonus-zone{border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.04)}
+  .zone-inner{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .zone-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+  .zone-price{font-size:16px;font-weight:700;font-family:monospace}
+  .zone-meta{font-size:11px;color:var(--sub);margin-top:1px}
+  .badge{font-size:10px;padding:1px 6px;border-radius:3px;border:1px solid;margin-left:4px}
+  .badge-bonus{color:var(--gold);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+  .badge-opt{color:var(--sub);border-color:var(--muted)}
+  .mark-btn{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;border:none;transition:all .2s;margin-left:auto}
+  .mark-btn.unmarked{background:rgba(42,63,90,.5);color:var(--sub)}
+  .mark-btn.marked{background:rgba(16,185,129,.15);color:var(--green)}
+  .entry-input{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);border-radius:6px;padding:4px 8px;color:var(--green);font-size:12px;width:140px;font-family:monospace;margin-right:8px}
+  .exec-details{margin-top:8px;padding:8px 10px;background:rgba(16,185,129,.06);border-radius:6px;display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--sub)}
+  .exec-val{color:var(--green);font-family:monospace;font-weight:600}
+
+  /* SELL ROWS */
+  .sell-row{border-radius:8px;padding:10px 14px;margin-bottom:6px;border:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--panel)}
+  .sell-row.hit{border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.04)}
+  .sell-row.bonus-sell{border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.04)}
+  .sell-price{font-size:15px;font-weight:700;font-family:monospace}
+  .sell-mult{font-size:11px;color:var(--green);font-weight:600;margin-left:6px}
+  .sell-hit-btn{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:600;border:none;margin-left:auto}
+  .sell-hit-btn.unmarked{background:rgba(42,63,90,.5);color:var(--sub)}
+
+  /* METHODOLOGY */
+  #methodology{margin:0 28px 28px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 20px}
+  .method-title{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+  .method-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .method-item{background:var(--panel);border-radius:8px;padding:10px 12px}
+  .method-icon{font-size:14px;margin-bottom:3px}
+  .method-label{font-size:11px;font-weight:700;color:var(--text)}
+  .method-desc{font-size:11px;color:var(--sub);margin-top:2px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div id="header">
+  <div id="header-top">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="dot-pulse"></div>
+        <div class="header-title">CRYPTO BAG <span>DASHBOARD</span></div>
+      </div>
+      <div class="header-sub">12 actifs · Capital 40 000 € · Objectif 500 000 €</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Capital total</div><div class="kpi-val" style="color:var(--text)">40 000 €</div></div>
+      <div class="kpi"><div class="kpi-label">Déployé</div><div class="kpi-val" id="kpi-deployed" style="color:var(--muted)">0 €</div></div>
+      <div class="kpi"><div class="kpi-label">Positions</div><div class="kpi-val" id="kpi-positions" style="color:var(--muted)">0</div></div>
+      <div class="kpi"><div class="kpi-label">Objectif</div><div class="kpi-val" style="color:var(--gold)">500 000 €</div></div>
+    </div>
+  </div>
+  <div class="filters" id="filters"></div>
+</div>
+
+<!-- ALLOC BAR -->
+<div id="alloc-wrap">
+  <div id="alloc-bar"></div>
+  <div id="alloc-legend"></div>
+</div>
+
+<!-- MAIN -->
+<div id="main"></div>
+
+<!-- METHODOLOGY -->
+<div id="methodology">
+  <div class="method-title">📋 Ligne directrice universelle</div>
+  <div class="method-grid">
+    <div class="method-item"><div class="method-icon">📉</div><div class="method-label">Achat progressif</div><div class="method-desc">10% → 20% → 30% → 40%</div></div>
+    <div class="method-item"><div class="method-icon">📈</div><div class="method-label">Vente progressive</div><div class="method-desc">Inverse — plus le marché monte, plus on allège</div></div>
+    <div class="method-item"><div class="method-icon">💰</div><div class="method-label">Cash réservé</div><div class="method-desc">Toujours garder du capital pour les zones extrêmes</div></div>
+    <div class="method-item"><div class="method-icon">🌙</div><div class="method-label">Moonbag</div><div class="method-desc">Portion non vendue — capte les extensions euphoriques</div></div>
+    <div class="method-item"><div class="method-icon">🔄</div><div class="method-label">Si zone non atteinte</div><div class="method-desc">Attendre breaker weekly / W bottom / reprise HTF</div></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div id="modal-header">
+      <div class="modal-icon" id="m-icon"></div>
+      <div>
+        <div class="modal-title" id="m-title"></div>
+        <div class="modal-sub" id="m-sub"></div>
+      </div>
+      <div class="modal-pru-box" id="m-pru-box" style="display:none">
+        <div class="modal-pru-label">PRU actuel</div>
+        <div class="modal-pru-val" id="m-pru-val"></div>
+        <div class="modal-pru-deployed" id="m-pru-deployed"></div>
+      </div>
+      <button id="close-btn" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const ASSETS = [
+  {id:"btc",name:"Bitcoin",ticker:"BTC",color:"#F7931A",tier:1,allocPct:18,capitalEur:7200,moonbag:25,
+   buys:[{price:58946,pct:10,label:"Zone principale"},{price:48930,pct:20,label:"Zone liquidité"},{price:44260,pct:30,label:"Zone panique"},{price:38548,pct:20,label:"Excès de marché",bonus:true},{price:31804,pct:20,label:"Capitulation extrême",bonus:true}],
+   sells:[{price:82850},{price:100300},{price:126202},{price:176204}],
+   sellBonus:[{price:198144,label:"Extension haussière"}]},
+  {id:"eth",name:"Ethereum",ticker:"ETH",color:"#627EEA",tier:1,allocPct:15,capitalEur:6000,moonbag:20,
+   buys:[{price:1367,pct:10,label:"Zone principale — Low trimestriel"},{price:1071,pct:20,label:"Zone liquidité"},{price:878,pct:70,label:"Capitulation extrême",bonus:true}],
+   sells:[{price:2463},{price:3446},{price:4957},{price:5970},{price:6780},{price:7422}],
+   sellBonus:[{price:8896,label:"Euphorie extrême"}]},
+  {id:"bnb",name:"BNB",ticker:"BNB",color:"#F3BA2F",tier:1,allocPct:9,capitalEur:3600,moonbag:20,
+   buys:[{price:500,pct:10,label:"Zone principale"},{price:452,pct:20,label:"Zone liquidité"},{price:401,pct:30,label:"Zone panique"},{price:358,pct:30,label:"Capitulation"},{price:287,pct:10,label:"Excès de marché",bonus:true}],
+   sells:[{price:745},{price:959},{price:1375},{price:1770},{price:1985}],
+   sellBonus:[{price:2377,label:"Extension"}]},
+  {id:"sol",name:"Solana",ticker:"SOL",color:"#9945FF",tier:2,allocPct:13,capitalEur:5200,moonbag:30,
+   buys:[{price:58.6,pct:10,label:"Zone principale"},{price:51.28,pct:20,label:"Zone liquidité"},{price:39.63,pct:30,label:"Zone panique"},{price:32.13,pct:40,label:"Capitulation extrême"}],
+   sells:[{price:112},{price:148.74},{price:205.34},{price:253.6},{price:295.9},{price:388},{price:462}],
+   sellBonus:[{price:548,label:"Extension haussière"}]},
+  {id:"xrp",name:"XRP",ticker:"XRP",color:"#00AAE4",tier:2,allocPct:7,capitalEur:2800,moonbag:20,
+   buys:[{price:1.11,pct:10,label:"Zone principale"},{price:0.938,pct:20,label:"Zone liquidité"},{price:0.66,pct:30,label:"Zone panique"},{price:0.4866,pct:30,label:"Capitulation profonde"},{price:0.3823,pct:10,label:"Excès de marché",bonus:true}],
+   sells:[{price:1.67},{price:2.41},{price:3.05},{price:3.66},{price:4.60}],
+   sellBonus:[{price:5.80,label:"Extension parabolique"}]},
+  {id:"hype",name:"HyperLiquid",ticker:"HYPE",color:"#00C4A0",tier:2,allocPct:8,capitalEur:3200,moonbag:30,
+   buys:[],sells:[],sellBonus:[],pending:true},
+  {id:"doge",name:"Dogecoin",ticker:"DOGE",color:"#C2A633",tier:3,allocPct:7,capitalEur:2800,moonbag:45,
+   buys:[{price:0.07411,pct:10,label:"Zone principale"},{price:0.05677,pct:20,label:"Zone panique"},{price:0.04914,pct:30,label:"Capitulation"},{price:0.02877,pct:40,label:"Excès de marché",bonus:true}],
+   sells:[{price:0.157},{price:0.221},{price:0.307},{price:0.484},{price:0.74}],
+   sellBonus:[{price:0.94,label:"Euphorie — avant $1"},{price:1.24,label:"Moonbag"},{price:1.41,label:"Moonbag extrême"}]},
+  {id:"tao",name:"Bittensor",ticker:"TAO",color:"#1FB2A6",tier:3,allocPct:8,capitalEur:3200,moonbag:40,
+   buys:[{price:140,pct:10,label:"Zone principale"},{price:101,pct:30,label:"Zone panique"},{price:60,pct:60,label:"Excès de marché",bonus:true}],
+   sells:[{price:378},{price:589},{price:780}],
+   sellBonus:[{price:1240,label:"Bulle IA — Moonbag"}]},
+  {id:"aave",name:"Aave",ticker:"AAVE",color:"#B6509E",tier:3,allocPct:6,capitalEur:2400,moonbag:25,
+   buys:[{price:67,pct:15,label:"Zone principale"},{price:45,pct:45,label:"Zone panique"},{price:26,pct:40,label:"Excès de marché",bonus:true}],
+   sells:[{price:131,optional:true},{price:180},{price:237},{price:301},{price:399},{price:505}],
+   sellBonus:[{price:667,label:"Extension spéculative"}]},
+  {id:"morpho",name:"Morpho",ticker:"MORPHO",color:"#4A90D9",tier:3,allocPct:5,capitalEur:2000,moonbag:30,
+   buys:[{price:1.43,pct:10,label:"Zone principale"},{price:1.26,pct:15,label:"Zone optionnelle",optional:true},{price:0.959,pct:30,label:"Zone panique"},{price:0.81,pct:35,label:"Capitulation"},{price:0.5219,pct:10,label:"Excès de marché",bonus:true}],
+   sells:[{price:2.41},{price:2.85},{price:3.44,optional:true},{price:4.18},{price:5.05},{price:6.42}],
+   sellBonus:[{price:7.72,label:"Euphorie extrême"}]},
+  {id:"bgb",name:"Bitget Token",ticker:"BGB",color:"#00C4FF",tier:4,allocPct:2,capitalEur:800,moonbag:15,
+   buys:[{price:1.48,pct:15,label:"Zone principale"},{price:1.208,pct:35,label:"Zone panique"},{price:0.82,pct:40,label:"Capitulation"},{price:0.534,pct:10,label:"Excès de marché",bonus:true}],
+   sells:[{price:2.5},{price:3.8},{price:4.4},{price:5.84}],
+   sellBonus:[{price:8.5,label:"Extension"}]},
+  {id:"weex",name:"WEEX Token",ticker:"WEEX",color:"#FF6B35",tier:4,allocPct:2,capitalEur:800,moonbag:10,
+   buys:[{price:0.015,pct:20,label:"Zone principale"},{price:0.0117,pct:40,label:"Zone panique"},{price:0.00942,pct:40,label:"Capitulation"}],
+   sells:[{price:0.024},{price:0.031},{price:0.039},{price:0.046}],
+   sellBonus:[{price:0.068,label:"Extension"}]}
+];
+
+const TIER_LABELS={1:"Tier 1 — Ancre",2:"Tier 2 — Core",3:"Tier 3 — Alpha",4:"Tier 4 — Spéculatif"};
+const TIER_COLORS={1:"#ef4444",2:"#f97316",3:"#3b82f6",4:"#10b981"};
+
+// ── STORAGE ───────────────────────────────────────────────────────────────────
+function load(){try{return JSON.parse(localStorage.getItem("cbag_v2")||"{}")}catch{return{}}}
+function save(d){try{localStorage.setItem("cbag_v2",JSON.stringify(d))}catch{}}
+let DB=load();
+
+// ── FORMAT ────────────────────────────────────────────────────────────────────
+function fmt(n){
+  if(!n||isNaN(n))return"—";
+  if(n<0.001)return"$"+n.toFixed(6);
+  if(n<0.1)return"$"+n.toFixed(5);
+  if(n<1)return"$"+n.toFixed(4);
+  if(n<10)return"$"+n.toFixed(3);
+  if(n<1000)return"$"+n.toFixed(2);
+  return"$"+Math.round(n).toLocaleString("en-US");
+}
+function eur(n){return Math.round(n).toLocaleString("fr-FR")+" €"}
+
+// ── COMPUTE PRU ───────────────────────────────────────────────────────────────
+function getPRU(asset){
+  const st=DB[asset.id]||{};
+  const exec=asset.buys.filter((_,i)=>st.buys&&st.buys[i]&&st.buys[i].executed);
+  if(!exec.length)return null;
+  let sumWP=0,sumW=0,deployed=0;
+  exec.forEach(b=>{
+    const idx=asset.buys.indexOf(b);
+    const ep=parseFloat((st.buys[idx]&&st.buys[idx].entryPrice)||b.price)||b.price;
+    sumWP+=ep*b.pct; sumW+=b.pct;
+    deployed+=(b.pct/100)*asset.capitalEur;
+  });
+  return{pru:sumWP/sumW,deployed};
+}
+
+// ── KPI UPDATE ────────────────────────────────────────────────────────────────
+function updateKPIs(){
+  let totalDeployed=0,totalPos=0;
+  ASSETS.forEach(a=>{
+    const st=DB[a.id]||{};
+    const exec=a.buys.filter((_,i)=>st.buys&&st.buys[i]&&st.buys[i].executed);
+    exec.forEach(b=>totalDeployed+=(b.pct/100)*a.capitalEur);
+    totalPos+=exec.length;
+  });
+  const kd=document.getElementById("kpi-deployed");
+  const kp=document.getElementById("kpi-positions");
+  kd.textContent=eur(totalDeployed);
+  kd.style.color=totalDeployed>0?"var(--green)":"var(--muted)";
+  kp.textContent=totalPos;
+  kp.style.color=totalPos>0?"var(--accent)":"var(--muted)";
+}
+
+// ── SPARKLINE ─────────────────────────────────────────────────────────────────
+function sparkSVG(asset){
+  const all=[...asset.buys.map(b=>b.price),...asset.sells.map(s=>s.price),...asset.sellBonus.map(s=>s.price)].filter(p=>p>0);
+  if(all.length<2)return"";
+  const mn=Math.min(...all),mx=Math.max(...all),range=mx-mn||1;
+  const W=200,H=28;
+  const nx=v=>((v-mn)/range*W).toFixed(1);
+  let svg=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible">`;
+  svg+=`<line x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#2a3f5a" stroke-width="1" stroke-dasharray="3,3"/>`;
+  asset.buys.forEach(b=>{
+    const x=nx(b.price),c=b.bonus?"#f59e0b":"#10b981";
+    svg+=`<line x1="${x}" y1="3" x2="${x}" y2="${H-3}" stroke="${c}" stroke-width="${b.bonus?1.5:1}" stroke-dasharray="${b.bonus?'3,2':'none'}"/>`;
+    svg+=`<circle cx="${x}" cy="${H/2}" r="3" fill="${c}"/>`;
+  });
+  [...asset.sells,...asset.sellBonus].filter(s=>s.price>0).forEach(s=>{
+    const x=nx(s.price),c=s.label?"#f59e0b":asset.color;
+    svg+=`<line x1="${x}" y1="3" x2="${x}" y2="${H-3}" stroke="${c}" stroke-width="1" opacity=".7" stroke-dasharray="${s.label?'3,2':'none'}"/>`;
+    svg+=`<circle cx="${x}" cy="${H/2}" r="2.5" fill="${c}" opacity=".8"/>`;
+  });
+  svg+="</svg>";
+  return svg;
+}
+
+// ── RENDER GRID ───────────────────────────────────────────────────────────────
+let currentFilter=0;
+
+function renderGrid(){
+  const main=document.getElementById("main");
+  const filtered=currentFilter===0?ASSETS:ASSETS.filter(a=>a.tier===currentFilter);
+  const byTier={};
+  filtered.forEach(a=>{if(!byTier[a.tier])byTier[a.tier]=[];byTier[a.tier].push(a)});
+
+  let html="";
+  [1,2,3,4].forEach(t=>{
+    if(!byTier[t])return;
+    const totalPct=byTier[t].reduce((s,a)=>s+a.allocPct,0);
+    html+=`<div class="tier-section">
+      <div class="tier-header">
+        <div class="tier-bar" style="background:${TIER_COLORS[t]}"></div>
+        <div class="tier-label" style="color:${TIER_COLORS[t]}">${TIER_LABELS[t]}</div>
+        <div class="tier-line"></div>
+        <div class="tier-pct">${totalPct}% du portefeuille</div>
+      </div>
+      <div class="asset-grid">`;
+    byTier[t].forEach(a=>{
+      const st=DB[a.id]||{};
+      const execCount=a.buys.filter((_,i)=>st.buys&&st.buys[i]&&st.buys[i].executed).length;
+      const deployedPct=a.buys.length>0?(execCount/a.buys.length*100):0;
+      const pruData=getPRU(a);
+      const hasPos=execCount>0;
+      html+=`<div class="asset-card${hasPos?" has-position":""}" onclick="openModal('${a.id}')" style="border-color:${hasPos?a.color+"44":"var(--border)"}">
+        <div class="card-top-line" style="background:${a.color}"></div>
+        <div class="card-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+          <div style="display:flex;align-items:center">
+            <div class="card-icon" style="background:${a.color}18;border:1px solid ${a.color}33;color:${a.color}">${a.ticker.slice(0,3)}</div>
+            <div>
+              <div class="card-name">${a.name}</div>
+              <div class="card-tier" style="color:${TIER_COLORS[a.tier]}">${TIER_LABELS[a.tier]}</div>
+            </div>
+          </div>
+          <div class="card-alloc">
+            <div class="card-alloc-pct">${a.allocPct}%</div>
+            <div class="card-alloc-eur">${a.capitalEur.toLocaleString("fr-FR")} €</div>
+          </div>
+        </div>`;
+      if(a.pending){
+        html+=`<div class="card-pending">⏳ Analyse technique en cours</div>`;
+      } else {
+        html+=`<div class="progress-wrap"><div class="progress-fill" style="width:${deployedPct}%;background:${a.color}"></div></div>
+          <div class="card-stats">
+            <span style="color:var(--sub)">${execCount}/${a.buys.length} zones</span>
+            <span class="card-pru">${pruData?fmt(pruData.pru):"Aucun achat"}</span>
+          </div>
+          <div class="sparkline-wrap">${sparkSVG(a)}</div>`;
+      }
+      html+="</div>";
+    });
+    html+="</div></div>";
+  });
+  main.innerHTML=html;
+}
+
+// ── ALLOC BAR ─────────────────────────────────────────────────────────────────
+function renderAllocBar(){
+  const bar=document.getElementById("alloc-bar");
+  const leg=document.getElementById("alloc-legend");
+  bar.innerHTML=ASSETS.map(a=>{
+    const st=DB[a.id]||{};
+    const hasPos=a.buys.some((_,i)=>st.buys&&st.buys[i]&&st.buys[i].executed);
+    return`<div class="alloc-seg" style="flex:${a.allocPct};background:${a.color};opacity:${hasPos?1:.25}" title="${a.ticker} ${a.allocPct}%"></div>`;
+  }).join("");
+  leg.innerHTML=ASSETS.map(a=>`<span style="font-size:10px;color:${a.color};display:flex;align-items:center;gap:3px"><span class="alloc-dot" style="background:${a.color}"></span>${a.ticker} ${a.allocPct}%</span>`).join("");
+}
+
+// ── FILTERS ───────────────────────────────────────────────────────────────────
+function renderFilters(){
+  const f=document.getElementById("filters");
+  const opts=[{label:"Tous",val:0},{label:"Tier 1 — Ancre",val:1},{label:"Tier 2 — Core",val:2},{label:"Tier 3 — Alpha",val:3},{label:"Tier 4 — Spéculatif",val:4}];
+  f.innerHTML=opts.map(o=>`<button class="filter-btn${currentFilter===o.val?" active":""}" onclick="setFilter(${o.val})">${o.label}</button>`).join("");
+}
+
+function setFilter(v){
+  currentFilter=v;
+  renderFilters();
+  renderGrid();
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+let currentAssetId=null;
+
+function openModal(id){
+  currentAssetId=id;
+  renderModal();
+  document.getElementById("modal-overlay").classList.add("open");
+  document.body.style.overflow="hidden";
+}
+
+function closeModal(){
+  document.getElementById("modal-overlay").classList.remove("open");
+  document.body.style.overflow="";
+  currentAssetId=null;
+}
+
+document.getElementById("modal-overlay").addEventListener("click",function(e){
+  if(e.target===this)closeModal();
+});
+
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+
+function updateBuyField(assetId,idx,field,val){
+  if(!DB[assetId])DB[assetId]={};
+  if(!DB[assetId].buys)DB[assetId].buys={};
+  if(!DB[assetId].buys[idx])DB[assetId].buys[idx]={};
+  DB[assetId].buys[idx][field]=val;
+  save(DB);
+  updateKPIs();
+  renderAllocBar();
+  renderGrid();
+  if(field==="entryPrice"||field==="executed")rerenderModalPRU();
+}
+
+function updateSellField(assetId,idx,field,val,isBonus){
+  if(!DB[assetId])DB[assetId]={};
+  const key=isBonus?"sellsBonus":"sells";
+  if(!DB[assetId][key])DB[assetId][key]={};
+  if(!DB[assetId][key][idx])DB[assetId][key][idx]={};
+  DB[assetId][key][idx][field]=val;
+  save(DB);
+}
+
+function rerenderModalPRU(){
+  if(!currentAssetId)return;
+  const asset=ASSETS.find(a=>a.id===currentAssetId);
+  const pruData=getPRU(asset);
+  const pruBox=document.getElementById("m-pru-box");
+  if(pruData){
+    pruBox.style.display="block";
+    document.getElementById("m-pru-val").textContent=fmt(pruData.pru);
+    document.getElementById("m-pru-deployed").textContent=eur(pruData.deployed)+" déployés";
+  } else {
+    pruBox.style.display="none";
+  }
+  // refresh sell mult display
+  document.querySelectorAll(".sell-mult-dyn").forEach(el=>{
+    const price=parseFloat(el.dataset.price);
+    if(pruData&&pruData.pru&&price>0){
+      const mult=((price/pruData.pru-1)*100).toFixed(0);
+      el.textContent=`+${mult}% vs PRU`;
+      el.style.display="inline";
+    } else {
+      el.style.display="none";
+    }
+  });
+}
+
+function renderModal(){
+  const asset=ASSETS.find(a=>a.id===currentAssetId);
+  if(!asset)return;
+  const st=DB[asset.id]||{};
+
+  // Header
+  const icon=document.getElementById("m-icon");
+  icon.textContent=asset.ticker.slice(0,3);
+  icon.style.background=asset.color+"22";
+  icon.style.border=`1px solid ${asset.color}44`;
+  icon.style.color=asset.color;
+  document.getElementById("m-title").textContent=asset.name+" — Plan d'exécution";
+  document.getElementById("m-sub").textContent=`Capital : ${asset.capitalEur.toLocaleString("fr-FR")} € · Alloc ${asset.allocPct}% · Moonbag ${asset.moonbag}%`;
+  document.getElementById("modal-box").style.borderColor=asset.color+"44";
+  document.getElementById("modal-box").style.boxShadow=`0 0 60px ${asset.color}18`;
+
+  const pruData=getPRU(asset);
+  if(pruData){
+    document.getElementById("m-pru-box").style.display="block";
+    document.getElementById("m-pru-val").textContent=fmt(pruData.pru);
+    document.getElementById("m-pru-deployed").textContent=eur(pruData.deployed)+" déployés";
+  } else {
+    document.getElementById("m-pru-box").style.display="none";
+  }
+
+  // Body
+  let html="";
+
+  if(asset.pending){
+    html=`<div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:24px;text-align:center;color:var(--gold)">
+      ⏳ Zones en attente d'analyse technique dédiée
+      <div style="font-size:12px;color:var(--sub);margin-top:6px">Allocation de ${asset.capitalEur.toLocaleString("fr-FR")} € réservée</div>
+    </div>`;
+  } else {
+    // Sparkline map
+    html+=`<div style="text-align:center;margin-bottom:20px">
+      <div class="section-title">Carte des niveaux</div>
+      ${sparkSVG(asset)}
+      <div class="level-legend">
+        <span style="color:#10b981">● Achat</span>
+        <span style="color:#f59e0b">● Bonus</span>
+        <span style="color:${asset.color}">● Vente</span>
+      </div>
+    </div>`;
+
+    // BUY ZONES
+    html+=`<div class="section-title" style="margin-bottom:10px">Zones d'achat — Exécution</div>`;
+    asset.buys.forEach((b,i)=>{
+      const bst=(st.buys&&st.buys[i])||{};
+      const executed=!!bst.executed;
+      const amtEur=Math.round((b.pct/100)*asset.capitalEur);
+      html+=`<div class="zone-row${executed?" executed":""}${b.bonus?" bonus-zone":""}" id="buy-row-${i}">
+        <div class="zone-inner">
+          <div class="zone-num" style="background:${b.bonus?"rgba(245,158,11,.15)":"rgba(16,185,129,.12)"};color:${b.bonus?"#f59e0b":"#10b981"}">${b.bonus?"★":i+1}</div>
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">
+              <span class="zone-price" style="color:${b.bonus?"#f59e0b":"var(--text)"}">${fmt(b.price)}</span>
+              <span style="font-size:11px;color:var(--sub)">${b.pct}% · ${amtEur} €</span>
+              ${b.optional?'<span class="badge badge-opt">optionnel</span>':""}
+              ${b.bonus?'<span class="badge badge-bonus">BONUS</span>':""}
+            </div>
+            <div class="zone-meta">${b.label}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            ${executed?`<input class="entry-input" type="number" placeholder="Prix d'entrée" value="${bst.entryPrice||""}" oninput="updateBuyField('${asset.id}',${i},'entryPrice',this.value)" onchange="rerenderExecDetails(${i},'${asset.id}')"/>`:""}
+            <button class="mark-btn ${executed?"marked":"unmarked"}" onclick="toggleBuy('${asset.id}',${i})">${executed?"✓ Exécuté":"Marquer"}</button>
+          </div>
+        </div>
+        ${executed&&bst.entryPrice?`<div class="exec-details" id="exec-det-${i}">
+          <span>Entrée : <span class="exec-val">${fmt(parseFloat(bst.entryPrice))}</span></span>
+          <span>Capital : <span class="exec-val">${amtEur} €</span></span>
+          <span>Qty : <span class="exec-val">~${(amtEur/parseFloat(bst.entryPrice)).toFixed(4)} ${asset.ticker}</span></span>
+        </div>`:""}
+      </div>`;
+    });
+
+    // SELL ZONES
+    html+=`<div class="section-title" style="margin-top:20px;margin-bottom:10px">Zones de vente — Suivi TPs</div>`;
+    const allSells=[...asset.sells.map(s=>({...s,isBonus:false})),...asset.sellBonus.map(s=>({...s,isBonus:true}))].filter(s=>s.price>0);
+    allSells.forEach((s,gi)=>{
+      const origIdx=s.isBonus?asset.sellBonus.filter(x=>x.price>0).indexOf(s):asset.sells.indexOf(s);
+      const sst=(s.isBonus?(st.sellsBonus&&st.sellsBonus[origIdx]):(st.sells&&st.sells[origIdx]))||{};
+      const hit=!!sst.hit;
+      const isBonus=s.isBonus||s.label;
+      const pru=pruData?pruData.pru:null;
+      const mult=pru&&s.price>0?((s.price/pru-1)*100).toFixed(0):null;
+      html+=`<div class="sell-row${hit?" hit":""}${isBonus?" bonus-sell":""}" id="sell-row-${gi}">
+        <span class="sell-price" style="color:${isBonus?"#f59e0b":"var(--text)"}">${fmt(s.price)}</span>
+        ${mult?`<span class="sell-mult-dyn" data-price="${s.price}" style="font-size:11px;color:#10b981;font-weight:600">+${mult}% vs PRU</span>`:`<span class="sell-mult-dyn" data-price="${s.price}" style="display:none;font-size:11px;color:#10b981;font-weight:600"></span>`}
+        ${isBonus?`<span class="badge badge-bonus">${s.label||"EXTENSION"}</span>`:""}
+        ${s.optional?'<span class="badge badge-opt">optionnel</span>':""}
+        <span style="font-size:10px;color:var(--sub);margin-left:4px">🌙 moonbag ${asset.moonbag}%</span>
+        <button class="sell-hit-btn ${hit?"marked":"unmarked"}" style="${hit?`background:${asset.color}22;color:${asset.color}`:"background:rgba(42,63,90,.5);color:var(--sub)"}" onclick="toggleSell('${asset.id}',${origIdx},${s.isBonus})">${hit?"✓ Hit":"Marquer"}</button>
+      </div>`;
+    });
+  }
+
+  document.getElementById("modal-body").innerHTML=html;
+}
+
+function toggleBuy(assetId,idx){
+  if(!DB[assetId])DB[assetId]={};
+  if(!DB[assetId].buys)DB[assetId].buys={};
+  if(!DB[assetId].buys[idx])DB[assetId].buys[idx]={};
+  DB[assetId].buys[idx].executed=!DB[assetId].buys[idx].executed;
+  save(DB);
+  updateKPIs();
+  renderAllocBar();
+  renderGrid();
+  renderModal();
+}
+
+function toggleSell(assetId,idx,isBonus){
+  if(!DB[assetId])DB[assetId]={};
+  const key=isBonus?"sellsBonus":"sells";
+  if(!DB[assetId][key])DB[assetId][key]={};
+  if(!DB[assetId][key][idx])DB[assetId][key][idx]={};
+  DB[assetId][key][idx].hit=!DB[assetId][key][idx].hit;
+  save(DB);
+  renderModal();
+}
+
+function rerenderExecDetails(idx,assetId){
+  const asset=ASSETS.find(a=>a.id===assetId);
+  const st=DB[assetId]||{};
+  const bst=(st.buys&&st.buys[idx])||{};
+  const b=asset.buys[idx];
+  const amtEur=Math.round((b.pct/100)*asset.capitalEur);
+  const det=document.getElementById("exec-det-"+idx);
+  if(det&&bst.entryPrice){
+    det.innerHTML=`<span>Entrée : <span class="exec-val">${fmt(parseFloat(bst.entryPrice))}</span></span>
+      <span>Capital : <span class="exec-val">${amtEur} €</span></span>
+      <span>Qty : <span class="exec-val">~${(amtEur/parseFloat(bst.entryPrice)).toFixed(4)} ${asset.ticker}</span></span>`;
+  }
+  rerenderModalPRU();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderFilters();
+renderAllocBar();
+renderGrid();
+updateKPIs();
+</script>
+</body>
+</html>
